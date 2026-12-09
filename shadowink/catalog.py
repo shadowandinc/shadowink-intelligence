@@ -6,7 +6,9 @@ import argparse
 import xml.etree.ElementTree as ET
 from decimal import Decimal
 from pathlib import Path
-from urllib.request import urlopen
+from urllib.request import urlopen, Request
+from urllib.error import HTTPError, URLError
+import ssl
 from urllib.parse import urlparse
 from .core import Product, plan, serialize
 
@@ -42,10 +44,17 @@ def download():
     if urlparse(url).scheme != "https" or urlparse(url).hostname != "umapenca.com":
         raise ValueError("Missing or invalid feed configuration")
     try:
-        with urlopen(url, timeout=30) as response:
+        request = Request(url, headers={"User-Agent": "ShadowInk-Intelligence/1.0", "Accept": "application/xml, text/xml, application/rss+xml, */*"})
+        with urlopen(request, timeout=30) as response:
             return response.read(MAX_BYTES + 1)
-    except Exception:
-        raise RuntimeError("Feed download failed") from None
+    except HTTPError as exc:
+        raise RuntimeError(f"Feed download failed: HTTP {exc.code}") from None
+    except URLError as exc:
+        reason = exc.reason
+        category = "TLS certificate" if isinstance(reason, ssl.SSLCertVerificationError) else type(reason).__name__
+        raise RuntimeError(f"Feed download failed: {category}") from None
+    except Exception as exc:
+        raise RuntimeError(f"Feed download failed: {type(exc).__name__}") from None
 
 def sync(db_path, rows):
     if not rows:
