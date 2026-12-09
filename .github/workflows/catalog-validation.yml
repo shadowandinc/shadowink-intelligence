@@ -1,0 +1,47 @@
+name: Catalog validation
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      live:
+        description: Validate live Uma Penca catalog
+        type: boolean
+        default: true
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m unittest discover -s tests -v
+      - name: Validate live catalog
+        if: github.event_name == 'workflow_dispatch' && inputs.live
+        env:
+          UMAPENCA_FEED_URL: ${{ secrets.UMAPENCA_FEED_URL }}
+        run: |
+          python - <<'PY'
+          import os
+          from shadowink.catalog import download, parse_feed
+          from shadowink.core import Product, plan
+          from decimal import Decimal
+          if not os.environ.get("UMAPENCA_FEED_URL"):
+              raise SystemExit("Configure UMAPENCA_FEED_URL in repository secrets.")
+          try:
+              rows = parse_feed(download())
+              products = [Product(r["id"],r["title"],r["url"],Decimal(r["price"]),r["available"]) for r in rows.values()]
+              campaigns = plan(products)
+          except Exception as exc:
+              raise SystemExit("Catalog validation failed: " + type(exc).__name__) from None
+          report = f"Products: {len(products)}; available: {sum(p.available for p in products)}; draft campaigns: {len(campaigns)}"
+          print(report)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write("## Catalog validation\n\n" + report + "\n")
+          PY
