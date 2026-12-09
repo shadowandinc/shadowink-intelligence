@@ -1,0 +1,16 @@
+[
+  {
+    "id": "demo-001",
+    "title": "Caderno demonstrativo",
+    "url": "https://example.com/demo",
+    "price": "29.90",
+    "available": true
+  },
+  {
+    "id": "demo-002",
+    "title": "Caneca demonstrativa",
+    "url": "https://example.com/demo2",
+    "price": "39.90",
+    "available": false
+  }
+]
