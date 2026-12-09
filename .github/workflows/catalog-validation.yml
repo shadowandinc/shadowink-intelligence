@@ -39,7 +39,8 @@ jobs:
               products = [Product(r["id"],r["title"],r["url"],Decimal(r["price"]),r["available"]) for r in rows.values()]
               campaigns = plan(products)
           except Exception as exc:
-              raise SystemExit("Catalog validation failed: " + type(exc).__name__) from None
+              detail = str(exc) if isinstance(exc, RuntimeError) and str(exc).startswith("Feed download failed: ") else type(exc).__name__
+              raise SystemExit("Catalog validation failed: " + detail) from None
           report = f"Products: {len(products)}; available: {sum(p.available for p in products)}; draft campaigns: {len(campaigns)}"
           print(report)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
