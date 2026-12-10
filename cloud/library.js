@@ -6,10 +6,20 @@ export async function library(request,env,headers) {
   if(!db) return reply("Banco indisponível",503);
   if(request.method==="POST"){
     if(request.headers.get("Origin")!==url.origin) return reply("Origem inválida",403);
-    if(!bucket) return reply("Armazenamento R2 ainda não configurado",503);
+
     const length=Number(request.headers.get("Content-Length"));
     if(!length || length>25*1024*1024) return reply("Limite de 25 MB por envio",413);
     const form=await request.formData();
+    if(form.get("action")==="create"){
+      const title=String(form.get("title")||"").trim();
+      const collection=String(form.get("collection")||"").trim();
+      const description=String(form.get("description")||"").trim();
+      if(!title||title.length>200||collection.length>100||description.length>2000) return reply("Dados inválidos",400);
+      const id="si:"+crypto.randomUUID();
+      await db.prepare("INSERT INTO master_designs VALUES (?,?,?,?,?)").bind(id,title,collection,description,"needs_review").run();
+      return new Response(null,{status:303,headers:{...headers,Location:"/library"}});
+    }
+    if(!bucket) return reply("Armazenamento R2 ainda não configurado",503);
     const id=String(form.get("design_id")||"");
     if(!await db.prepare("SELECT id FROM master_designs WHERE id=?").bind(id).first()) return reply("Arte inexistente",400);
     const files=form.getAll("images");
@@ -32,6 +42,6 @@ export async function library(request,env,headers) {
   if(request.method!=="GET") return reply("Método inválido",405);
   const rows=(await db.prepare("SELECT d.id,d.title,d.collection,COUNT(a.sha256) AS assets FROM master_designs d LEFT JOIN master_assets a ON a.design_id=d.id GROUP BY d.id ORDER BY d.title LIMIT 500").all()).results;
   const options=rows.map(r=>"<option value='"+escape(r.id)+"'>"+escape(r.title)+"</option>").join("");
-  const html="<!doctype html><html lang='pt-BR'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Biblioteca ShadowInk</title><style>body{background:#111116;color:#eee;font:16px system-ui;max-width:800px;margin:auto;padding:20px}a{color:#c8aaff}form,li{padding:16px;background:#211c2a;margin:12px 0}input,select,button{max-width:100%;margin:8px 0;padding:8px}</style><h1>Biblioteca de artes</h1><a href='/'>Painel</a><p>"+(bucket?"Armazenamento disponível":"R2 ainda não configurado")+"</p><form method='post' enctype='multipart/form-data'><label>Arte <select name='design_id'>"+options+"</select></label><p><input type='file' name='images' multiple accept='image/png,image/jpeg,image/webp' required></p><button "+(bucket&&rows.length?"":"disabled")+">Enviar imagens</button></form><ul>"+rows.map(r=>"<li>"+escape(r.title)+" — "+escape(r.assets)+" imagens</li>").join("")+"</ul></html>";
+  const html="<!doctype html><html lang='pt-BR'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Biblioteca ShadowInk</title><style>body{background:#111116;color:#eee;font:16px system-ui;max-width:800px;margin:auto;padding:20px}a{color:#c8aaff}form,li{padding:16px;background:#211c2a;margin:12px 0}input,select,button{max-width:100%;margin:8px 0;padding:8px}</style><h1>Biblioteca de artes</h1><a href='/'>Painel</a><p>"+(bucket?"Armazenamento disponível":"R2 ainda não configurado")+"</p><form method='post' enctype='multipart/form-data'><input type='hidden' name='action' value='create'><h2>Nova arte</h2><label>Título <input name='title' maxlength='200' required></label><p><label>Coleção <input name='collection' maxlength='100'></label></p><p><label>Descrição <textarea name='description' maxlength='2000'></textarea></label></p><button>Cadastrar arte</button></form><form method='post' enctype='multipart/form-data'><label>Arte <select name='design_id'>"+options+"</select></label><p><input type='file' name='images' multiple accept='image/png,image/jpeg,image/webp' required></p><button "+(bucket&&rows.length?"":"disabled")+">Enviar imagens</button></form><ul>"+rows.map(r=>"<li>"+escape(r.title)+" — "+escape(r.assets)+" imagens</li>").join("")+"</ul></html>";
   return new Response(html,{headers:{...headers,"Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'","Content-Type":"text/html; charset=utf-8"}});
 }
