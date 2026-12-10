@@ -6,6 +6,26 @@ from urllib.parse import urlsplit
 from urllib.request import build_opener, HTTPRedirectHandler, Request
 import os
 import textwrap
+import hashlib
+
+def local_asset(item_id):
+    if not item_id.startswith("rb:"):
+        return None
+    root = Path(os.environ.get("CAMPAIGN_ASSET_DIR", "private-assets"))
+    index = root / "index.json"
+    if not index.is_file():
+        return None
+    digest = json.loads(index.read_text()).get("redbubble:" + item_id[3:])
+    if not isinstance(digest, str) or len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
+        return None
+    path = root / digest
+    if not path.is_file() or path.stat().st_size > 10*1024*1024:
+        return None
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != digest:
+        raise ValueError("Asset integrity mismatch")
+    return data
+
 
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
@@ -32,16 +52,25 @@ def main():
         url = draft.get("image_url")
         entry = {"item_id": draft["item_id"], "status": "image_review_required"}
         manifest.append(entry)
-        if not url or not allowed(url, hosts):
+        try:
+            local = local_asset(draft["item_id"])
+        except (ValueError, OSError):
+            entry["reason"] = "invalid_private_asset"
+            continue
+        if local is None and (not url or not allowed(url, hosts)):
             entry["reason"] = "missing_image" if not url else "host_not_allowed"
             continue
         try:
             with tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
-                with build_opener(NoRedirect()).open(Request(url, headers={"User-Agent":"ShadowInk/1.0"}), timeout=20) as response:
-                    if response.headers.get_content_type() not in {"image/jpeg","image/png","image/webp"}:
-                        raise ValueError("Unsupported image")
-                    data = response.read(10*1024*1024+1)
+                if local is not None:
+                    data = local
+                    entry["asset_source"] = "private_library"
+                else:
+                    with build_opener(NoRedirect()).open(Request(url, headers={"User-Agent":"ShadowInk/1.0"}), timeout=20) as response:
+                        if response.headers.get_content_type() not in {"image/jpeg","image/png","image/webp"}:
+                            raise ValueError("Unsupported image")
+                        data = response.read(10*1024*1024+1)
                 if len(data)>10*1024*1024:
                     raise ValueError("Oversized image")
                 image = root/"image"
