@@ -21,6 +21,7 @@ def load_catalog(path):
                 raise ValueError("Invalid review status")
             if item["status"] == "verified" and not item["product_url"].startswith("https://"):
                 raise ValueError("Verified designs require an HTTPS product URL")
+            item["image_url"] = (row.get("image_url") or "").strip()
             item["platform"] = "redbubble"
             rows.append(item)
         return rows
