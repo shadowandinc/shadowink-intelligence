@@ -16,6 +16,9 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - run: python3 -m pip install "Pillow>=11,<13"
+      - name: Validate JavaScript syntax
+        run: |
+          for file in cloud/*.js; do node --input-type=module --check < "$file" || exit 1; done
       - name: Test Python engines
         run: python3 -m unittest discover -s tests
       - name: Build dashboard snapshot
