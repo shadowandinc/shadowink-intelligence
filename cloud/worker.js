@@ -1,3 +1,4 @@
+import report from "./dashboard.generated.json";
 // Private dashboard. Fail closed unless Access JWT validation is configured.
 const enc = new TextEncoder();
 function decode(s) {
@@ -26,8 +27,24 @@ async function authorized(request, env) {
   } catch { return false; }
 }
 const headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'"};
+const esc = v => String(v ?? "—").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function table(rows, fields) {
+  if (!rows.length) return "<p>Nenhum registro disponível.</p>";
+  return "<div class='scroll'><table><thead><tr>"+fields.map(([k,label])=>"<th>"+esc(label)+"</th>").join("")+"</tr></thead><tbody>"+rows.map(r=>"<tr>"+fields.map(([k])=>"<td>"+esc(typeof r[k]==="object" && r[k]!==null?JSON.stringify(r[k]):r[k])+"</td>").join("")+"</tr>").join("")+"</tbody></table></div>";
+}
 export default {async fetch(request,env){
   if(!await authorized(request,env)) return new Response("Acesso restrito",{status:403,headers});
-  if(request.method!=="GET" || new URL(request.url).pathname!=="/") return new Response("Not found",{status:404,headers});
-  return new Response(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ShadowInk Command Center</title><style>body{background:#111116;color:#e8e5ed;font:16px system-ui;max-width:800px;margin:40px auto;padding:20px}section{background:#211c2a;border-radius:12px;padding:20px}</style><h1>ShadowInk Command Center</h1><section><h2>Acesso administrativo</h2><p>Autenticação validada. A integração com os relatórios Python e o armazenamento persistente ainda não foi configurada.</p></section></html>`,{headers:{...headers,"Content-Type":"text/html; charset=utf-8"}});
+  const path=new URL(request.url).pathname;
+  if(request.method!=="GET") return new Response("Not found",{status:404,headers});
+  if(path==="/api/report") return new Response(JSON.stringify(report),{headers:{...headers,"Content-Type":"application/json; charset=utf-8"}});
+  if(path!=="/") return new Response("Not found",{status:404,headers});
+  const sections=[
+    ["Catálogo Redbubble",report.designs,[["title","Arte"],["collection","Coleção"],["status","Status"]]],
+    ["Revisão de catálogo",report.review,[["title","Arte"],["missing","Campos pendentes"]]],
+    ["SEO — rascunhos",report.seo,[["design_id","Arte"],["drafts","Rascunhos"]]],
+    ["Inteligência de mercado",report.keywords,[["keyword","Palavra-chave"],["country","País"],["priority","Prioridade"],["status","Status"]]],
+    ["Campanhas",report.campaigns,[["design_id","Arte"],["country","País"],["status","Status"],["basis","Base"]]]
+  ];
+  const html="<!doctype html><html lang='pt-BR'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>ShadowInk Command Center</title><style>body{background:#111116;color:#e8e5ed;font:16px system-ui;max-width:1100px;margin:24px auto;padding:16px}section{background:#211c2a;border:1px solid #383142;border-radius:12px;padding:16px;margin:16px 0}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.metrics div{background:#211c2a;padding:16px;border-radius:10px}.metrics strong{display:block;font-size:28px}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px}td,th{text-align:left;padding:10px;border-bottom:1px solid #40394a;min-width:90px;overflow-wrap:anywhere}a{color:#c8aaff}small{color:#bdb5c9}</style><h1>ShadowInk Command Center</h1><small>Relatório de "+esc(report.generated_at)+" · acesso administrativo</small><div class='metrics'><div><strong>"+report.designs.length+"</strong>Artes</div><div><strong>"+report.designs.filter(d=>d.status==='verified').length+"</strong>Verificadas</div><div><strong>"+report.keywords.filter(k=>k.status==='scored').length+"</strong>Termos avaliados</div><div><strong>"+report.campaigns.filter(c=>c.status==='pending_review').length+"</strong>Campanhas propostas</div></div>"+sections.map(([title,rows,fields])=>"<section><h2>"+esc(title)+"</h2>"+table(rows,fields)+"</section>").join("")+"<section><h2>Desempenho</h2><p>Sem métricas de vendas ou cliques integradas.</p><p>Dados atualizados a cada deploy. Banco persistente ainda não conectado.</p><a href='/api/report'>Relatório JSON</a></section></html>";
+  return new Response(html,{headers:{...headers,"Content-Type":"text/html; charset=utf-8"}});
 }};
