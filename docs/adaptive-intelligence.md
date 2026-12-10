@@ -1,0 +1,3 @@
+# Adaptive Intelligence v0.1
+
+Use recommendations(db) after initializing publishing and performance tables. Groups by design, language, source and channel. Uses only the latest eligible seven-day observation per publication, avoiding overlapping-window sums. Default thresholds: three posts and 300 views per group. These are provisional screening rules, not statistical significance. Results are descriptive click/view ratios, not causal evidence or profit optimization. Compare matched experiments manually; no automatic strategy changes, spending or publication. No data means no recommendations. Future work: publication-age alignment, controlled experiments, uncertainty estimates and attributed profit analysis.
