@@ -64,6 +64,15 @@ def original_score(path):
         w.setparams((1,2,rate,0,"NONE","not compressed"))
         w.writeframes(samples.tobytes())
 
+def campaign_variants(draft):
+    base = [scene["overlay"] for scene in draft["scenes"][:3]]
+    rose = draft["item_id"] == "rb:rb-181685227"
+    return [
+        ("emotional", ["Even in darkness...", "Beauty still blooms.", "SHADOW&INK\nDiscover the collection."] if rose else base),
+        ("aesthetic", ["A rose in the shadows.", "Quiet beauty. Dark elegance.", "SHADOW&INK\nExplore the artwork."] if rose else ["Art beyond the ordinary.", "Discover the details.", "SHADOW&INK\nExplore the artwork."]),
+        ("commercial", ["For lovers of dark art.", "Find your next favorite design.", "SHADOW&INK\nShop on Redbubble."]),
+    ]
+
 def main():
     report = json.loads(Path("cloud/dashboard.generated.json").read_text())
     hosts = set(os.environ.get("CAMPAIGN_IMAGE_HOSTS", "umapenca.com").lower().split(","))
@@ -74,9 +83,10 @@ def main():
     products = report["uma_penca"]["products"]
     diagnostics = {"catalog_status": report["uma_penca"]["status"], "product_count": len(products), "creative_count": len(report["creatives"]), "image_hosts": sorted({urlsplit(d["image_url"]).hostname for d in report["creatives"] if d.get("image_url")}), "allowed_hosts": sorted(hosts)}
     print(json.dumps(diagnostics, ensure_ascii=False))
-    for i, draft in enumerate(report["creatives"][:5]):
+    jobs = [(draft, variant, overlays) for draft in report["creatives"][:5] for variant, overlays in campaign_variants(draft)]
+    for i, (draft, variant, overlays) in enumerate(jobs):
         url = draft.get("image_url")
-        entry = {"item_id": draft["item_id"], "status": "image_review_required"}
+        entry = {"item_id": draft["item_id"], "status": "image_review_required", "variant": variant, "overlays": overlays}
         manifest.append(entry)
         try:
             local = local_asset(draft["item_id"])
@@ -101,9 +111,6 @@ def main():
                     raise ValueError("Oversized image")
                 image = root/"image"
                 image.write_bytes(data)
-                overlays = [scene["overlay"] for scene in draft["scenes"][:3]]
-                if draft["item_id"] == "rb:rb-181685227":
-                    overlays = ["Even in darkness...", "Beauty still blooms.", "SHADOW&INK\nDiscover the collection."]
                 import unicodedata
                 filters = ["[0:v]split=2[bg][art]",
                     "[bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,gblur=sigma=35,eq=brightness=-0.32:saturation=0.7[back]",
