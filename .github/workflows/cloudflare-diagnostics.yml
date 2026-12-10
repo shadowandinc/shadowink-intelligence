@@ -1,0 +1,58 @@
+name: Cloudflare diagnostics
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Inspect Cloudflare API without exposing credentials
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python3 - <<'PY'
+          import os, json, urllib.request, urllib.error
+          account = os.environ["CF_ACCOUNT"]
+          token = os.environ["CF_TOKEN"]
+          def get(path):
+              try:
+                  req = urllib.request.Request("https://api.cloudflare.com/client/v4"+path, headers={"Authorization":"Bearer "+token})
+                  with urllib.request.urlopen(req, timeout=20) as r:
+                      d=json.load(r)
+                  print("API status:", d.get("success"))
+                  return d.get("result")
+              except urllib.error.HTTPError as e:
+                  print("HTTP status:", e.code)
+              except Exception as e:
+                  print("Request failed:", type(e).__name__)
+          print("Token verification:")
+          v=get("/user/tokens/verify")
+          print("Token status:", v.get("status") if isinstance(v,dict) else "unknown")
+          print("Configured account:")
+          a=get("/accounts/"+account)
+          print("Account found:", isinstance(a,dict))
+          print("Access organization:")
+          o=get("/accounts/"+account+"/access/organizations")
+          print("Organization found:", bool(o))
+          print("Access applications:")
+          apps=get("/accounts/"+account+"/access/apps?per_page=100")
+          if isinstance(apps,list):
+              print("Application count:",len(apps))
+              print("Self-hosted count:",sum(x.get("type")=="self_hosted" for x in apps))
+              print("Expected application name found:",any(x.get("name")=="ShadowInk Intelligence" for x in apps))
+          print("Accessible accounts:")
+          accounts=get("/accounts?per_page=50")
+          if isinstance(accounts,list):
+              print("Account count on first page:",len(accounts))
+              print("Configured account listed:",any(x.get("id")==account for x in accounts))
+              for i,x in enumerate(accounts):
+                  aid=x.get("id")
+                  if aid and aid!=account:
+                      print("Checking alternate account",i+1)
+                      other=get("/accounts/"+aid+"/access/apps?per_page=100")
+                      if isinstance(other,list):
+                          print("Application count:",len(other))
+                          print("Expected application name found:",any(y.get("name")=="ShadowInk Intelligence" for y in other))
+          PY
