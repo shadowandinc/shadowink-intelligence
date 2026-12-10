@@ -15,7 +15,7 @@ def local_asset(item_id):
     index = root / "index.json"
     if not index.is_file():
         return None
-    digest = json.loads(index.read_text()).get("redbubble:" + item_id[3:])
+    digest = json.loads(index.read_text()).get(item_id[3:] if item_id[3:].startswith("si:") else "redbubble:" + item_id[3:])
     if not isinstance(digest, str) or len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
         return None
     path = root / digest
