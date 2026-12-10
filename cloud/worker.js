@@ -57,7 +57,9 @@ export default {async fetch(request,env){
   }
   if(path==="/api/report") return new Response(JSON.stringify(report),{headers:{...headers,"Content-Type":"application/json; charset=utf-8"}});
   if(path!=="/") return new Response("Not found",{status:404,headers});
+  const uma=report.uma_penca ?? {status:"not_configured",products:[]};
   const sections=[
+    ["Uma Penca — "+uma.status+(uma.error?" ("+uma.error+")":""),uma.products,[["title","Produto"],["price","Preço (BRL)"],["available","Disponível"],["url","Link"]]],
     ["Catálogo Redbubble",report.designs,[["title","Arte"],["collection","Coleção"],["status","Status"]]],
     ["Revisão de catálogo",report.review,[["title","Arte"],["missing","Campos pendentes"]]],
     ["SEO — rascunhos",report.seo,[["design_id","Arte"],["drafts","Rascunhos"]]],
