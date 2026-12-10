@@ -1,4 +1,4 @@
-design_id,title,collection,product_url,tags,description,status
-rb-001,Anatomical Ink Heart,Dark Gothic,,,,needs_review
-rb-002,Gothic Portal of Shado,Dark Gothic,,,,needs_review
-rb-003,Gothic Rave,Dark Gothic,,,,needs_review
+design_id,title,collection,product_url,tags,description,status,image_url
+rb-001,Anatomical Ink Heart,Dark Gothic,,,,needs_review,
+rb-002,Gothic Portal of Shado,Dark Gothic,,,,needs_review,
+rb-003,Gothic Rave,Dark Gothic,,,,needs_review,
