@@ -59,6 +59,7 @@ export default {async fetch(request,env){
   if(path!=="/") return new Response("Not found",{status:404,headers});
   const uma=report.uma_penca ?? {status:"not_configured",products:[]};
   const sections=[
+    ["Conteúdo para divulgação — revisão",report.creatives ?? [],[["title","Produto"],["caption","Legenda"],["hashtags","Hashtags"],["scenes","Roteiro"],["destination","Destino"],["status","Status"]]],
     ["Catálogo unificado",report.commerce ?? [],[["title","Item"],["platform","Plataforma"],["price","Preço"],["currency","Moeda"],["availability","Disponibilidade"],["status","Status"]]],
     ["Campanhas comerciais — rascunhos",report.commerce_campaigns ?? [],[["title","Item"],["country","Mercado"],["channel","Canal"],["objective","Objetivo"],["status","Status"]]],
     ["Uma Penca — "+uma.status+(uma.error?" ("+uma.error+")":""),uma.products,[["title","Produto"],["price","Preço (BRL)"],["available","Disponível"],["url","Link"]]],
