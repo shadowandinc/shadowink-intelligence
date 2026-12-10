@@ -39,6 +39,13 @@ def main():
     bootstrap(query, json.loads(report)["designs"])
     with Path("wrangler.generated.toml").open("a") as stream:
         stream.write("\n[[d1_databases]]\nbinding = \"REPORT_DB\"\ndatabase_name = " + json.dumps(NAME) + "\ndatabase_id = " + json.dumps(uuid) + "\n")
+    bucket = os.environ.get("ARTWORK_BUCKET_NAME", "").strip()
+    if bucket:
+        import re
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,61}[a-z0-9]", bucket):
+            raise RuntimeError("Invalid R2 bucket name")
+        with Path("wrangler.generated.toml").open("a") as stream:
+            stream.write("\n[[r2_buckets]]\nbinding = \"ARTWORK_BUCKET\"\nbucket_name = " + json.dumps(bucket) + "\n")
     print("D1 storage ready; report snapshot saved.")
 
 if __name__ == "__main__":
