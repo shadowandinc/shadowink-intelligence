@@ -12,10 +12,10 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
       - run: python3 -m cloud.build_dashboard
         env:
-          UMAPENCA_FEED_URL: ${{ secrets.UMAPENCA_FEED_URL }}
+          CATALOG_MODE: redbubble
       - run: python3 -m cloud.render_campaigns
         env:
-          CAMPAIGN_IMAGE_HOSTS: ${{ vars.CAMPAIGN_IMAGE_HOSTS || 'umapenca.com' }}
+          CAMPAIGN_IMAGE_HOSTS: ${{ vars.CAMPAIGN_IMAGE_HOSTS || 'ih1.redbubble.net,ih0.redbubble.net' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
