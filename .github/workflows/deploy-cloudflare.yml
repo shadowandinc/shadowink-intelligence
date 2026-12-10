@@ -16,6 +16,8 @@ jobs:
       - name: Test Python engines
         run: python3 -m unittest discover -s tests
       - name: Build dashboard snapshot
+        env:
+          UMAPENCA_FEED_URL: ${{ secrets.UMAPENCA_FEED_URL }}
         run: python3 -m cloud.build_dashboard
       - name: Discover and verify existing Access configuration
         env:
