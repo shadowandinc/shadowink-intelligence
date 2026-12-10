@@ -25,13 +25,16 @@ def uma_penca_snapshot():
 def main():
     root = Path(__file__).resolve().parents[1]
     designs = load_catalog(root / "data/redbubble/designs.csv")
+    if os.environ.get("CLOUDFLARE_ACCOUNT_ID") and os.environ.get("CLOUDFLARE_API_TOKEN"):
+        from cloud.read_master import merge_master
+        designs = merge_master(designs)
     evidence = load_evidence(root / "data/market/keywords.csv")
     report = {"generated_at": datetime.now(timezone.utc).isoformat(),
               "uma_penca": uma_penca_snapshot(), "designs": designs, "review": review_queue(designs),
               "seo": [{"design_id": d["design_id"], **generate_drafts(d)} for d in designs],
               "keywords": build_queue(designs, evidence),
               "campaigns": strategies(designs, evidence)}
-    report["commerce"] = unify(report["uma_penca"], designs)
+    report["commerce"] = unify(report["uma_penca"], [d for d in designs if d["platform"] == "redbubble"])
     report["commerce_campaigns"] = campaign_drafts(report["commerce"])
     report["creatives"] = creative_drafts(report["commerce_campaigns"])
     from urllib.parse import urlsplit
