@@ -41,7 +41,7 @@ export default {async fetch(request,env){
   const path=new URL(request.url).pathname;
   if(path==="/studio" || path==="/studio/video") return shell(await videoStudio(request,env,headers),path);
   if(path==="/performance") return shell(await performance(request,env,headers,report),path);
-  if(path==="/library") return shell(await library(request,env,headers),path);
+  if(path==="/library") return shell(await library(request,env,headers,report),path);
   if(request.method!=="GET") return new Response("Not found",{status:404,headers});
   if(path==="/api/history") {
     if(!env.REPORT_DB) return new Response("Storage unavailable",{status:503,headers});
