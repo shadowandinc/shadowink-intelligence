@@ -37,7 +37,7 @@ def main():
         item=draft["item_id"]
         if not item.startswith("rb:"):
             continue
-        design="redbubble:"+item[3:]
+        design=item[3:] if item[3:].startswith("si:") else "redbubble:"+item[3:]
         result=api("/d1/database/"+matches[0]["uuid"]+"/query",{"sql":"SELECT sha256, object_key, byte_count FROM master_assets WHERE design_id=? ORDER BY sha256 LIMIT 1","params":[design]})
         rows=result[0]["results"]
         if not rows:
