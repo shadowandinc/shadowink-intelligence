@@ -9,6 +9,7 @@ from redbubble_catalog import load_catalog, review_queue
 from market_intelligence import load_evidence, build_queue
 from seo_engine import generate_drafts
 from strategy_engine import strategies
+from advertising_engine import experiments
 
 def uma_penca_snapshot():
     if os.environ.get("CATALOG_MODE", "redbubble") == "redbubble":
@@ -34,6 +35,7 @@ def main():
               "seo": [{"design_id": d["design_id"], **generate_drafts(d)} for d in designs],
               "keywords": build_queue(designs, evidence),
               "campaigns": strategies(designs, evidence)}
+    report["advertising_experiments"] = experiments(report["campaigns"])
     report["commerce"] = unify(report["uma_penca"], [d for d in designs if d["platform"] == "redbubble"])
     report["commerce_campaigns"] = campaign_drafts(report["commerce"])
     report["creatives"] = creative_drafts(report["commerce_campaigns"])
