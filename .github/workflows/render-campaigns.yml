@@ -17,6 +17,7 @@ jobs:
         env:
           CAMPAIGN_IMAGE_HOSTS: ${{ vars.CAMPAIGN_IMAGE_HOSTS || 'umapenca.com' }}
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: campaign-videos-review
           path: campaign-videos/
