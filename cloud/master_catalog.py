@@ -2,6 +2,10 @@
 from urllib.parse import urlsplit
 
 SCHEMA = (
+    """CREATE TABLE IF NOT EXISTS campaign_reviews (
+        object_key TEXT PRIMARY KEY, status TEXT NOT NULL
+        CHECK(status IN ('approved','rejected','revision_requested','pending')),
+        updated_at TEXT NOT NULL)""",
     """CREATE TABLE IF NOT EXISTS master_designs (
         id TEXT PRIMARY KEY, title TEXT NOT NULL, collection TEXT NOT NULL,
         description TEXT NOT NULL, review_status TEXT NOT NULL
