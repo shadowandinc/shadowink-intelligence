@@ -15,6 +15,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
+      - run: python3 -m pip install "Pillow>=11,<13"
       - name: Test Python engines
         run: python3 -m unittest discover -s tests
       - name: Build dashboard snapshot
@@ -33,7 +34,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           ARTWORK_BUCKET_NAME: ${{ vars.ARTWORK_BUCKET_NAME }}
-        run: python3 cloud/provision_d1.py
+        run: python3 -m cloud.provision_d1
       - name: Deploy private Worker and custom domain
         uses: cloudflare/wrangler-action@v4
         with:
