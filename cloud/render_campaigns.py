@@ -21,14 +21,19 @@ def allowed(url, hosts):
 def main():
     report = json.loads(Path("cloud/dashboard.generated.json").read_text())
     hosts = set(os.environ.get("CAMPAIGN_IMAGE_HOSTS", "umapenca.com").lower().split(","))
+    hosts = {h.strip() for h in hosts if h.strip()}
     out = Path("campaign-videos")
     out.mkdir(exist_ok=True)
     manifest = []
+    products = report["uma_penca"]["products"]
+    diagnostics = {"catalog_status": report["uma_penca"]["status"], "product_count": len(products), "creative_count": len(report["creatives"]), "image_hosts": sorted({urlsplit(d["image_url"]).hostname for d in report["creatives"] if d.get("image_url")}), "allowed_hosts": sorted(hosts)}
+    print(json.dumps(diagnostics, ensure_ascii=False))
     for i, draft in enumerate(report["creatives"][:5]):
         url = draft.get("image_url")
         entry = {"item_id": draft["item_id"], "status": "image_review_required"}
         manifest.append(entry)
         if not url or not allowed(url, hosts):
+            entry["reason"] = "missing_image" if not url else "host_not_allowed"
             continue
         try:
             with tempfile.TemporaryDirectory() as tmp:
@@ -47,11 +52,17 @@ def main():
                     filters.append(f"drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf:textfile=text{n}:expansion=none:fontsize=48:fontcolor=white:x=(w-tw)/2:y=h-330:enable='between(t,{n*4},{(n+1)*4})'")
                 target = out/f"campaign-{i+1}.mp4"
                 subprocess.run(["ffmpeg","-nostdin","-v","error","-y","-protocol_whitelist","file","-loop","1","-i",str(image),"-vf",",".join(filters),"-t","12","-r","30","-an","-c:v","libx264","-pix_fmt","yuv420p","-movflags","+faststart",str(target.resolve())],cwd=root,check=True,timeout=120)
+                if not target.is_file() or target.stat().st_size < 1024:
+                    raise ValueError("Invalid output")
                 entry.update(status="rendered_pending_review",file=target.name)
         except Exception as exc:
             entry.update(status="render_failed",error=type(exc).__name__)
             (out/f"campaign-{i+1}.mp4").unlink(missing_ok=True)
-    (out/"manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2))
+    (out/"manifest.json").write_text(json.dumps({"diagnostics": diagnostics, "campaigns": manifest},ensure_ascii=False,indent=2))
+    count = sum(e["status"] == "rendered_pending_review" for e in manifest)
+    print(f"Rendered videos: {count}")
+    if not count:
+        raise SystemExit("No videos produced; inspect diagnostics and manifest.")
 
 if __name__ == "__main__":
     main()
