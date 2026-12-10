@@ -1,4 +1,5 @@
 import json
+from creative_engine import creative_drafts
 from commerce_engine import unify, campaign_drafts
 import os
 from shadowink.catalog import download, parse_feed
@@ -30,6 +31,7 @@ def main():
               "campaigns": strategies(designs, evidence)}
     report["commerce"] = unify(report["uma_penca"], designs)
     report["commerce_campaigns"] = campaign_drafts(report["commerce"])
+    report["creatives"] = creative_drafts(report["commerce_campaigns"])
     (root / "cloud/dashboard.generated.json").write_text(json.dumps(report, ensure_ascii=False, allow_nan=False), encoding="utf-8")
 
 if __name__ == "__main__":
