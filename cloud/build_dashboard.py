@@ -1,4 +1,6 @@
 import json
+import os
+from shadowink.catalog import download, parse_feed
 from datetime import datetime, timezone
 from pathlib import Path
 from redbubble_catalog import load_catalog, review_queue
@@ -6,12 +8,22 @@ from market_intelligence import load_evidence, build_queue
 from seo_engine import generate_drafts
 from strategy_engine import strategies
 
+def uma_penca_snapshot():
+    if not os.environ.get("UMAPENCA_FEED_URL"):
+        return {"status": "not_configured", "products": []}
+    try:
+        rows = parse_feed(download())
+        return {"status": "live", "products": list(rows.values())}
+    except Exception as exc:
+        detail = str(exc) if isinstance(exc, RuntimeError) and str(exc).startswith("Feed download failed: ") else type(exc).__name__
+        return {"status": "unavailable", "error": detail, "products": []}
+
 def main():
     root = Path(__file__).resolve().parents[1]
     designs = load_catalog(root / "data/redbubble/designs.csv")
     evidence = load_evidence(root / "data/market/keywords.csv")
     report = {"generated_at": datetime.now(timezone.utc).isoformat(),
-              "designs": designs, "review": review_queue(designs),
+              "uma_penca": uma_penca_snapshot(), "designs": designs, "review": review_queue(designs),
               "seo": [{"design_id": d["design_id"], **generate_drafts(d)} for d in designs],
               "keywords": build_queue(designs, evidence),
               "campaigns": strategies(designs, evidence)}
