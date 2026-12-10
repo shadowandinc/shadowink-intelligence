@@ -1,0 +1,23 @@
+name: Render campaign videos
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
+      - run: python3 -m cloud.build_dashboard
+        env:
+          UMAPENCA_FEED_URL: ${{ secrets.UMAPENCA_FEED_URL }}
+      - run: python3 -m cloud.render_campaigns
+        env:
+          CAMPAIGN_IMAGE_HOSTS: ${{ vars.CAMPAIGN_IMAGE_HOSTS || 'umapenca.com' }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: campaign-videos-review
+          path: campaign-videos/
+          retention-days: 7
