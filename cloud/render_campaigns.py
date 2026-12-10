@@ -75,12 +75,23 @@ def main():
                     raise ValueError("Oversized image")
                 image = root/"image"
                 image.write_bytes(data)
-                filters = ["scale=1080:1400:force_original_aspect_ratio=decrease","pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=0x111116","setsar=1"]
-                for n, scene in enumerate(draft["scenes"][:3]):
-                    (root/f"text{n}").write_text(textwrap.fill(scene["overlay"][:120], 28))
-                    filters.append(f"drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf:textfile=text{n}:expansion=none:fontsize=48:fontcolor=white:x=(w-tw)/2:y=h-330:enable='between(t,{n*4},{(n+1)*4})'")
+                overlays = [scene["overlay"] for scene in draft["scenes"][:3]]
+                if draft["item_id"] == "rb:rb-181685227":
+                    overlays = ["Even in darkness...", "Beauty still blooms.", "SHADOW&INK\\nDiscover the collection."]
+                import unicodedata
+                filters = ["[0:v]split=2[bg][art]",
+                    "[bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,gblur=sigma=35,eq=brightness=-0.32:saturation=0.7[back]",
+                    "[art]scale=960:1240:force_original_aspect_ratio=decrease,pad=960:1240:(ow-iw)/2:(oh-ih)/2:color=0x17151b,setsar=1,scale=1920:2480,zoompan=z='1+0.035*on/359':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=1:s=960x1240:fps=30[front]",
+                    "[back][front]overlay=60:190,setsar=1"]
+                for n, overlay in enumerate(overlays):
+                    clean = "".join(ch if ch.isprintable() or ch=="\\n" else " " for ch in unicodedata.normalize("NFKC",overlay))
+                    clean = clean.encode("ascii","replace").decode("ascii") if draft["item_id"]=="rb:rb-181685227" else clean
+                    (root/f"text{n}").write_text("\\n".join(textwrap.fill(line,26) for line in clean[:120].splitlines()),encoding="utf-8")
+                    start,end=n*4,(n+1)*4
+                    filters[-1] += f",drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf:textfile=text{n}:expansion=none:fontsize=52:fontcolor=0xf4eee6:line_spacing=15:x=(w-tw)/2:y=1530+(220-th)/2:alpha='max(0,min(1,min((t-{start})/0.5,({end}-t)/0.5)))'"
+                filters[-1] += ",fade=t=in:st=0:d=0.4,fade=t=out:st=11.6:d=0.4[v]"
                 target = out/f"campaign-{i+1}.mp4"
-                subprocess.run(["ffmpeg","-nostdin","-v","error","-y","-protocol_whitelist","file","-loop","1","-i",str(image),"-vf",",".join(filters),"-t","12","-r","30","-an","-c:v","libx264","-pix_fmt","yuv420p","-movflags","+faststart",str(target.resolve())],cwd=root,check=True,timeout=120)
+                subprocess.run(["ffmpeg","-nostdin","-v","error","-y","-filter_complex_threads","1","-protocol_whitelist","file","-loop","1","-framerate","30","-i",str(image),"-filter_complex",";".join(filters),"-map","[v]","-t","12","-r","30","-an","-c:v","libx264","-preset","fast","-crf","20","-pix_fmt","yuv420p","-movflags","+faststart",str(target.resolve())],cwd=root,check=True,timeout=240)
                 if not target.is_file() or target.stat().st_size < 1024:
                     raise ValueError("Invalid output")
                 entry.update(status="rendered_pending_review",file=target.name)
