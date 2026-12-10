@@ -35,6 +35,8 @@ def main():
     query("CREATE TABLE IF NOT EXISTS report_snapshots (generated_at TEXT PRIMARY KEY, report_json TEXT NOT NULL)")
     report = Path("cloud/dashboard.generated.json").read_text(encoding="utf-8")
     query("INSERT OR IGNORE INTO report_snapshots (generated_at, report_json) VALUES (?, ?)", [json.loads(report)["generated_at"], report])
+    from master_catalog import bootstrap
+    bootstrap(query, json.loads(report)["designs"])
     with Path("wrangler.generated.toml").open("a") as stream:
         stream.write("\n[[d1_databases]]\nbinding = \"REPORT_DB\"\ndatabase_name = " + json.dumps(NAME) + "\ndatabase_id = " + json.dumps(uuid) + "\n")
     print("D1 storage ready; report snapshot saved.")
