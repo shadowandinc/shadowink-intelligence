@@ -22,7 +22,18 @@ def get(path):
     return data["result"]
 
 apps = get("/access/apps?per_page=100")
-matches = [a for a in apps if a.get("domain") == HOST and a.get("type") == "self_hosted"]
+def covers_host(app):
+    if app.get("type") != "self_hosted":
+        return False
+    domains = [app.get("domain"), *(app.get("self_hosted_domains") or [])]
+    domains.extend(d.get("uri") for d in (app.get("destinations") or [])
+                   if isinstance(d, dict) and d.get("type") == "public")
+    return any(isinstance(d, str) and d.lower().removeprefix("https://").rstrip("/") == HOST
+               for d in domains)
+
+matches = [a for a in apps if covers_host(a)]
+print(f"Access discovery: {len(apps)} applications, {len(matches)} exact host matches; types: " +
+      ", ".join(sorted({str(a.get("type")) for a in apps})))
 if len(matches) != 1:
     raise SystemExit("Expected exactly one self-hosted Access application for the dashboard.")
 app = matches[0]
