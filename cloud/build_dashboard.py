@@ -1,4 +1,5 @@
 import json
+from commerce_engine import unify, campaign_drafts
 import os
 from shadowink.catalog import download, parse_feed
 from datetime import datetime, timezone
@@ -27,6 +28,8 @@ def main():
               "seo": [{"design_id": d["design_id"], **generate_drafts(d)} for d in designs],
               "keywords": build_queue(designs, evidence),
               "campaigns": strategies(designs, evidence)}
+    report["commerce"] = unify(report["uma_penca"], designs)
+    report["commerce_campaigns"] = campaign_drafts(report["commerce"])
     (root / "cloud/dashboard.generated.json").write_text(json.dumps(report, ensure_ascii=False, allow_nan=False), encoding="utf-8")
 
 if __name__ == "__main__":
