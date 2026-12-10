@@ -1,6 +1,8 @@
 name: Deploy ShadowInk Intelligence
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '17 10 * * *'
 permissions:
   contents: read
 concurrency:
