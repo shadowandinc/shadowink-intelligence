@@ -48,3 +48,19 @@ if __name__ == "__main__":
         plans = strategies(load_catalog(ROOT / "data/redbubble/designs.csv"),
                            load_evidence(ROOT / "data/market/keywords.csv"))
         print(json.dumps([storyboard(p) for p in plans], ensure_ascii=False, indent=2))
+
+
+def creative_drafts(campaigns):
+    results = []
+    for c in campaigns:
+        if c["status"] != "pending_review" or c["publish_allowed"]:
+            continue
+        br = c["country"] == "BR"
+        hook = "Arte que expressa sua identidade." if br else "Art that expresses your identity."
+        cta = "Conheça na loja." if br else "Explore the shop."
+        results.append(dict(item_id=c["id"], title=c["title"], destination=c["destination"],
+            language="pt" if br else "en", caption=f"{hook}\n{c['title']} — Shadow&Ink.\n{cta}",
+            hashtags=["#ShadowAndInk", "#ArteAutoral" if br else "#ArtAndDesign"],
+            scenes=[dict(seconds=4,overlay=line,asset="owned_artwork") for line in (hook,c["title"],cta)],
+            width=1080,height=1920,status="assets_and_review_required",publish_allowed=False))
+    return results
