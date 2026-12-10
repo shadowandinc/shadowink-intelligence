@@ -32,6 +32,19 @@ def main():
     report["commerce"] = unify(report["uma_penca"], designs)
     report["commerce_campaigns"] = campaign_drafts(report["commerce"])
     report["creatives"] = creative_drafts(report["commerce_campaigns"])
+    from urllib.parse import urlsplit
+    assets = {}
+    for p in report["uma_penca"]["products"]:
+        url = p.get("image_url", "")
+        try:
+            parsed = urlsplit(url)
+            if parsed.scheme == "https" and parsed.hostname and not parsed.username and not parsed.password:
+                assets["uma:" + p["id"]] = url
+        except ValueError:
+            continue
+    for draft in report["creatives"]:
+        draft["image_url"] = assets.get(draft["item_id"])
+        draft["asset_status"] = "catalog_image_available" if draft["image_url"] else "manual_asset_required"
     (root / "cloud/dashboard.generated.json").write_text(json.dumps(report, ensure_ascii=False, allow_nan=False), encoding="utf-8")
 
 if __name__ == "__main__":
