@@ -1,0 +1,57 @@
+import json
+import subprocess
+import tempfile
+from pathlib import Path
+from urllib.parse import urlsplit
+from urllib.request import build_opener, HTTPRedirectHandler, Request
+import os
+import textwrap
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+def allowed(url, hosts):
+    try:
+        p = urlsplit(url)
+        return p.scheme == "https" and p.hostname in hosts and not p.username and not p.password and p.port in (None, 443)
+    except ValueError:
+        return False
+
+def main():
+    report = json.loads(Path("cloud/dashboard.generated.json").read_text())
+    hosts = set(os.environ.get("CAMPAIGN_IMAGE_HOSTS", "umapenca.com").lower().split(","))
+    out = Path("campaign-videos")
+    out.mkdir(exist_ok=True)
+    manifest = []
+    for i, draft in enumerate(report["creatives"][:5]):
+        url = draft.get("image_url")
+        entry = {"item_id": draft["item_id"], "status": "image_review_required"}
+        manifest.append(entry)
+        if not url or not allowed(url, hosts):
+            continue
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                with build_opener(NoRedirect()).open(Request(url, headers={"User-Agent":"ShadowInk/1.0"}), timeout=20) as response:
+                    if response.headers.get_content_type() not in {"image/jpeg","image/png","image/webp"}:
+                        raise ValueError("Unsupported image")
+                    data = response.read(10*1024*1024+1)
+                if len(data)>10*1024*1024:
+                    raise ValueError("Oversized image")
+                image = root/"image"
+                image.write_bytes(data)
+                filters = ["scale=1080:1400:force_original_aspect_ratio=decrease","pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=0x111116","setsar=1"]
+                for n, scene in enumerate(draft["scenes"][:3]):
+                    (root/f"text{n}").write_text(textwrap.fill(scene["overlay"][:120], 28))
+                    filters.append(f"drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf:textfile=text{n}:expansion=none:fontsize=48:fontcolor=white:x=(w-tw)/2:y=h-330:enable='between(t,{n*4},{(n+1)*4})'")
+                target = out/f"campaign-{i+1}.mp4"
+                subprocess.run(["ffmpeg","-nostdin","-v","error","-y","-protocol_whitelist","file","-loop","1","-i",str(image),"-vf",",".join(filters),"-t","12","-r","30","-an","-c:v","libx264","-pix_fmt","yuv420p","-movflags","+faststart",str(target.resolve())],cwd=root,check=True,timeout=120)
+                entry.update(status="rendered_pending_review",file=target.name)
+        except Exception as exc:
+            entry.update(status="render_failed",error=type(exc).__name__)
+            (out/f"campaign-{i+1}.mp4").unlink(missing_ok=True)
+    (out/"manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2))
+
+if __name__ == "__main__":
+    main()
