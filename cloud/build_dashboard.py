@@ -11,6 +11,8 @@ from seo_engine import generate_drafts
 from strategy_engine import strategies
 
 def uma_penca_snapshot():
+    if os.environ.get("CATALOG_MODE", "redbubble") == "redbubble":
+        return {"status": "paused", "products": []}
     if not os.environ.get("UMAPENCA_FEED_URL"):
         return {"status": "not_configured", "products": []}
     try:
@@ -42,6 +44,9 @@ def main():
                 assets["uma:" + p["id"]] = url
         except ValueError:
             continue
+    for d in designs:
+        if d.get("image_url"):
+            assets["rb:" + d["design_id"]] = d["image_url"]
     for draft in report["creatives"]:
         draft["image_url"] = assets.get(draft["item_id"])
         draft["asset_status"] = "catalog_image_available" if draft["image_url"] else "manual_asset_required"
