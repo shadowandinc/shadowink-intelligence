@@ -13,9 +13,17 @@ jobs:
       - run: python3 -m cloud.build_dashboard
         env:
           CATALOG_MODE: redbubble
+      - run: python3 -m cloud.export_assets
+        env:
+          ARTWORK_BUCKET_NAME: ${{ vars.ARTWORK_BUCKET_NAME }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       - run: python3 -m cloud.render_campaigns
         env:
           CAMPAIGN_IMAGE_HOSTS: ${{ vars.CAMPAIGN_IMAGE_HOSTS || 'ih1.redbubble.net,ih0.redbubble.net' }}
+      - name: Remove private source images
+        if: always()
+        run: rm -rf private-assets
       - uses: actions/upload-artifact@v4
         if: always()
         with:
